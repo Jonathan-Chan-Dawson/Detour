@@ -51,6 +51,12 @@
         }
       ],
       "expo-notifications"
-    ]
+    ],
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "c5d00509-41c1-4b7b-895a-896062c051e8"
+      }
+    }
   }
 }
