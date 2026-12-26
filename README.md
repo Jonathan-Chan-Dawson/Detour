@@ -1,5 +1,7 @@
 # Detour
 
+Part of **Small Wonders**, made by Organization J. The Expo owner is `organization-j` and the slug is `detour`.
+
 A local-first Expo app for finding something fun to do, solo or together. No sign-in or API keys are needed. The first screen opens on the machine. Choose who is playing, tap the mode above the die, or roll immediately.
 
 ## Run locally
@@ -9,6 +11,8 @@ Use Node 24 and npm. From this directory run `npm ci`, then `npm run web` for a 
 For the offline web app run `npm run build`, then `npm run preview` and open [Detour](http://127.0.0.1:4187). Serve the contents of dist at the origin root with HTTPS or localhost. Allow the first online load to finish so the service worker can cache the app. It caches static assets only. Close open tabs to let a newer version activate.
 
 ## Play
+
+Tap the illustrated die to roll. In Explore, open a deck and choose **Roll this deck** to stay inside it even on rerolls. The Passport's **Try a new deck** skips decks stamped since Monday. Both shortcuts use Classic mode and respect machine filters.
 
 - The die's mode control switches between Classic, Quick Fix, Chaos, Pick Three, Pass & Play, Adventure Chain and Mystery. Swipe or tap a card in Pick Three. Pass & Play uses one screen and keeps previous votes hidden.
 - Machine choices persist between rolls. Locks preserve individual choices when resetting. Budget is per person, in dollars. Free activities may use things you already own. Walking assumes a suitable nearby setting. Detour never looks up your location, routes or local prices.

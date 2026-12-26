@@ -133,6 +133,7 @@ export function B({
   );
 }
 export function Card({
+  fill,
   children,
   go,
   tint = false,
@@ -141,10 +142,12 @@ export function Card({
   children: ReactNode;
   go?: () => void;
   tint?: boolean;
+  fill?: boolean;
   label?: string;
 }) {
   const c = useC();
   const style = {
+    flexGrow: fill ? 1 : undefined,
     backgroundColor: tint ? c.secondaryContainer : c.white,
     borderRadius: 20,
     borderWidth: 1,

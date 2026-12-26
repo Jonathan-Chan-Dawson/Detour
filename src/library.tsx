@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Image, View } from "react-native";
 import {
+  Dices,
   ChevronRight,
   Plus,
   ArrowLeft,
@@ -11,7 +12,7 @@ import {
 import * as Picker from "expo-image-picker";
 import { Stamp } from "./art";
 import { categoryFor, places, energy, vibes, type Quest } from "./catalog";
-import { matches, stats, type Entry } from "./engine";
+import { matches, stats, weeklyDecks, type Entry } from "./engine";
 import { T, Card, B, Field, Toggle, Choices, useC, row, wrap } from "./ui";
 import type { Props } from "./settings";
 export function price(q: Quest) {
@@ -55,11 +56,16 @@ export function Tile({
 }
 type Open = { open: (q: Quest) => void };
 export function Explore({
+  rollDeck,
   pool,
   s,
   open,
   add,
-}: { pool: Quest[]; add: () => void } & Pick<Props, "s"> & Open) {
+}: { pool: Quest[]; add: () => void; rollDeck: (deck: string) => void } & Pick<
+  Props,
+  "s"
+> &
+  Open) {
   const [search, find] = useState(""),
     [deck, choose] = useState(""),
     [filter, set] = useState(false),
@@ -89,8 +95,27 @@ export function Explore({
       />
       <Toggle label="Use machine filters" value={filter} change={set} />
       <B icon={Plus} label="Create an adventure" go={add} />
-      {deck && (
+      {!!deck && (
         <B flat icon={ArrowLeft} label="All decks" go={() => choose("")} />
+      )}
+      {!!deck && !search && (
+        <Card tint>
+          <View style={row}>
+            <Stamp deck={deck} />
+            <View style={{ flex: 1, gap: 4 }}>
+              <T bold size={19}>
+                {deck}
+              </T>
+              <T color={c.muted}>Roll with your machine preferences.</T>
+            </View>
+          </View>
+          <B
+            solid
+            icon={Dices}
+            label="Roll this deck"
+            go={() => rollDeck(deck)}
+          />
+        </Card>
       )}
       <T cap color={c.muted}>
         {deck || (!search ? "Adventure decks" : "Results")} · {list.length}{" "}
@@ -125,11 +150,13 @@ export function Explore({
         >
           {[...new Set(list.map((q) => q.deck))].map((n) => (
             <View key={n} style={{ width: "48%", marginBottom: 5 }}>
-              <Card go={() => choose(n)} label={n}>
+              <Card fill go={() => choose(n)} label={n}>
                 <Stamp deck={n} />
-                <T bold size={17}>
-                  {n}
-                </T>
+                <View style={{ flexGrow: 1 }}>
+                  <T bold size={17}>
+                    {n}
+                  </T>
+                </View>
                 <T color={c.muted}>
                   {list.filter((q) => q.deck === n).length} ideas
                 </T>
@@ -312,20 +339,18 @@ export function Journal({
   );
 }
 export function Passport({
+  nextDeck,
   s,
   open,
   journal,
-}: { journal: (e: Entry) => void } & Pick<Props, "s"> & Open) {
+}: { journal: (e: Entry) => void; nextDeck: () => void } & Pick<Props, "s"> &
+  Open) {
   const [tab, pick] = useState("Journal"),
     c = useC(),
     badges = stats(s.log),
     earned = badges.filter((x) => x[1]).length;
-  const monday = new Date();
-  monday.setHours(0, 0, 0, 0);
-  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-  const count = new Set(
-    s.log.filter((e) => e.date >= +monday).map((e) => e.q.deck),
-  ).size;
+  const visited = [...weeklyDecks(s.log, new Date())],
+    count = visited.length;
   return (
     <>
       <T bold size={30}>
@@ -336,7 +361,7 @@ export function Passport({
           <Stamp deck={s.log[0]?.q.deck || ""} size={74} />
           <View style={{ flex: 1 }}>
             <T bold size={23}>
-              {s.log.length} stamps
+              {s.log.length} {s.log.length === 1 ? "stamp" : "stamps"}
             </T>
             <T>
               {earned} badges · {s.saved.length} saved
@@ -344,11 +369,41 @@ export function Passport({
           </View>
         </View>
         <T bold>Weekly challenge · {Math.min(count, 3)}/3 decks</T>
+        <View style={row}>
+          {[0, 1, 2].map((i) => (
+            <View key={i} style={{ flex: 1, gap: 7, alignItems: "center" }}>
+              {visited[i] ? (
+                <Stamp deck={visited[i]} size={46} />
+              ) : (
+                <View
+                  style={{
+                    width: 46,
+                    height: 46,
+                    borderRadius: 24,
+                    borderWidth: 1.5,
+                    borderStyle: "dashed",
+                    borderColor: c.secondary,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <T color={c.secondary} bold>
+                    {i + 1}
+                  </T>
+                </View>
+              )}
+              <T center size={12}>
+                {visited[i] || "Open"}
+              </T>
+            </View>
+          ))}
+        </View>
         <T>
           {count >= 3
             ? "Complete! A well-traveled passport."
             : "Finish adventures from three decks by Sunday."}
         </T>
+        {count < 3 && <B icon={Dices} label="Try a new deck" go={nextDeck} />}
       </Card>
       <Choices
         values={["Journal", "Saved", "Badges", "Recent"]}

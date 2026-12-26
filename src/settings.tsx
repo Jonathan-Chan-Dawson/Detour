@@ -374,8 +374,23 @@ export function Settings({
           </T>
           <T>
             Choose a mode above the die. Reroll an idea, or keep it and swap the
-            twist. Start a quest to earn a passport stamp. Explore ignores
+            twist. Finish a quest to earn a passport stamp. Explore ignores
             machine filters unless you turn them on.
+          </T>
+        </Card>
+      )}
+      {show("about organization j small wonders detour") && (
+        <Card tint>
+          <T cap color={c.secondary}>
+            Small Wonders
+          </T>
+          <T bold size={20}>
+            Detour
+          </T>
+          <T>Made by Organization J</T>
+          <T color={c.muted}>
+            Adventures for the time between plans. Your passport lives on this
+            device.
           </T>
         </Card>
       )}

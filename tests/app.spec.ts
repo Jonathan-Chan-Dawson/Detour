@@ -1,4 +1,42 @@
 import { test, expect } from "@playwright/test";
+test("illustrated die and collection credit", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Roll the die" }).click();
+  await expect(
+    page.getByRole("button", { name: "Invite friends" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByLabel("Search settings").fill("small wonders");
+  await expect(page.getByText("Made by Organization J")).toBeVisible();
+});
+test("Organization J deck rolls and weekly discovery", async ({ page }) => {
+  await page.goto("/");
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await expect(
+    page.getByText("by Organization J", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("tab", { name: "Explore" }).click();
+  await click("Rainy Day Rescue");
+  await click("Roll this deck");
+  await click("Reroll");
+  await expect(
+    page.getByText("Rainy Day Rescue", { exact: true }),
+  ).toBeVisible();
+  await click("Let’s do it!");
+  await click("Finish adventure");
+  await click("Save memory");
+  await expect(page.getByText(/Weekly challenge · 1/)).toBeVisible();
+  await page.screenshot({ path: "test-results/passport.png" });
+  await click("Try a new deck");
+  await expect(
+    page.getByRole("button", { name: "Let’s do it!" }),
+  ).toBeVisible();
+  await expect(page.getByText("Rainy Day Rescue", { exact: true })).toHaveCount(
+    0,
+  );
+});
 test("incoming ideas and offline restart", async ({ page, context }) => {
   const idea = {
     v: 1,

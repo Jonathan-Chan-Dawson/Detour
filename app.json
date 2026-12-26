@@ -1,6 +1,8 @@
 {
   "expo": {
     "name": "Detour",
+    "owner": "organization-j",
+    "description": "Small Wonders · Roll a surprise adventure, play with friends and collect stamps. Made by Organization J.",
     "slug": "detour",
     "version": "1.0.0",
     "scheme": "detour",

@@ -176,12 +176,16 @@ export function Active({
     remaining = run.end ? Math.max(0, run.end - now) : run.remaining;
   useEffect(() => {
     if (!run.end) return;
-    const id = setInterval(() => tick(Date.now()), 500);
+    const id = setInterval(() => {
+      const time = Date.now();
+      tick(time);
+      if (time >= run.end) clearInterval(id);
+    }, 500);
     return () => clearInterval(id);
   }, [run.end]);
   const sec = Math.ceil(remaining / 1000),
     steps = q.description.split(/(?<=[.!?])\s+/);
-  const [shown, show] = useState(1);
+  const shown = run.revealed ?? 1;
   return (
     <>
       <T cap color={c.secondary}>
@@ -205,7 +209,10 @@ export function Active({
             </T>
           ))}
         {run.mode === "Mystery" && shown < steps.length && (
-          <B label="Reveal next step" go={() => show(shown + 1)} />
+          <B
+            label="Reveal next step"
+            go={() => set({ ...run, revealed: shown + 1 })}
+          />
         )}
         {!!run.twist && <T color={c.secondary}>{run.twist}</T>}
         <T center bold size={36}>
@@ -219,11 +226,12 @@ export function Active({
               label={run.end ? "Pause" : "Start timer"}
               icon={run.end ? Pause : Play}
               go={() => {
-                tick(Date.now());
+                const time = Date.now();
+                tick(time);
                 set({
                   ...run,
-                  end: run.end ? 0 : Date.now() + remaining,
-                  remaining,
+                  end: run.end ? 0 : time + remaining,
+                  remaining: run.end ? Math.max(0, run.end - time) : remaining,
                 });
               }}
             />

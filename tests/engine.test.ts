@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { catalog, twists, twistFor, decks } from "../src/catalog";
 import {
   initial,
+  weeklyDecks,
+  rollPool,
   restore,
   draw,
   matches,
@@ -10,6 +12,24 @@ import {
   stats,
   winner,
 } from "../src/engine";
+test("weekly passport resets on Monday and only offers unvisited decks", () => {
+  const monday = new Date(2026, 11, 14, 0, 0);
+  const entry = {
+    q: catalog[0],
+    date: +monday - 1,
+    mode: "Classic",
+    note: "",
+    photo: "",
+    twist: "",
+  };
+  assert.equal(weeklyDecks([entry], monday).size, 0);
+  const s = { ...initial, log: [{ ...entry, date: +monday }] };
+  const pool = rollPool(catalog, s, { weekly: true }, monday);
+  assert.ok(pool.length && pool.every((q) => q.deck !== entry.q.deck));
+  const one = rollPool(catalog, s, { deck: entry.q.deck });
+  assert.ok(one.length && one.every((q) => q.deck === entry.q.deck));
+  assert.deepEqual(draw(one, { ...s, exclude: [entry.q.deck] }, "Classic"), []);
+});
 import { decode, transferURL, type AdventureTransferV1 } from "../src/transfer";
 import { themeNames, themeVariants } from "../src/palettes";
 test("complete playable catalogue", () => {
@@ -123,13 +143,27 @@ test("chains never mix incompatible group sizes or exceed the full budget", () =
   }));
   assert.deepEqual(draw(cards, initial, "Adventure Chain"), []);
   cards[0].people = "Group";
-  assert.deepEqual(draw(cards, {...initial, filters: {...initial.filters, budget:"5"}}, "Adventure Chain"), []);
+  assert.deepEqual(
+    draw(
+      cards,
+      { ...initial, filters: { ...initial.filters, budget: "5" } },
+      "Adventure Chain",
+    ),
+    [],
+  );
   assert.equal(draw(cards, initial, "Adventure Chain").length, 3);
 });
 
 test("excluded decks and hidden quests stay out even when there is only one candidate", () => {
   const q = catalog[0];
-  assert.deepEqual(draw([q], {...initial, hidden:[q.id]}, "Classic"), []);
-  assert.deepEqual(draw([q], {...initial, exclude:[q.deck]}, "Classic"), []);
-  assert.deepEqual(draw([q], {...initial, filters:{...initial.filters, time:"5"}}, "Classic"), []);
+  assert.deepEqual(draw([q], { ...initial, hidden: [q.id] }, "Classic"), []);
+  assert.deepEqual(draw([q], { ...initial, exclude: [q.deck] }, "Classic"), []);
+  assert.deepEqual(
+    draw(
+      [q],
+      { ...initial, filters: { ...initial.filters, time: "5" } },
+      "Classic",
+    ),
+    [],
+  );
 });

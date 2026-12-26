@@ -48,6 +48,7 @@ export const defaults = {
 };
 export type Filters = typeof defaults;
 export type Run = {
+  revealed?: number;
   cards: Quest[];
   twist: string;
   mode: string;
@@ -88,6 +89,28 @@ export const initial = {
   active: null as Run | null,
 };
 export type State = typeof initial;
+export function weeklyDecks(log: Entry[], now: Date) {
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+  return new Set(
+    log.filter((e) => e.date >= +start && e.date <= +now).map((e) => e.q.deck),
+  );
+}
+export type RollScope = { deck: string } | { weekly: true };
+export function rollPool(
+  pool: Quest[],
+  s: State,
+  scope?: RollScope,
+  now = new Date(),
+) {
+  if (scope && "deck" in scope)
+    return pool.filter((q) => q.deck === scope.deck);
+  const visited = scope ? weeklyDecks(s.log, now) : null;
+  return pool.filter(
+    (q) => (s.customRoll || !s.custom.includes(q)) && !visited?.has(q.deck),
+  );
+}
 export function matches(q: Quest, f: Filters) {
   return (
     (f.who === "Anyone" ||
@@ -272,6 +295,7 @@ export function restore(raw: string): State {
       (!Array.isArray(a.cards) ||
         !a.cards.length ||
         !a.cards.every(quest) ||
+        (a.revealed !== undefined && (!number(a.revealed) || a.revealed < 1)) ||
         !number(a.step) ||
         a.step >= a.cards.length ||
         !number(a.end) ||

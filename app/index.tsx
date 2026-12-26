@@ -15,6 +15,10 @@ import Animated, {
   ZoomIn,
   useReducedMotion,
   FadeInDown,
+  useSharedValue,
+  useAnimatedStyle,
+  withTiming,
+  Easing,
 } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import {
@@ -49,6 +53,8 @@ import {
   eligible,
   restore,
   draw,
+  rollPool,
+  type RollScope,
   modes,
   tips,
   type Entry,
@@ -64,7 +70,7 @@ import { Passport, Explore, Journal, Editor, Tile, meta } from '../src/library';
 import { Controls, Settings } from '../src/settings';
 import { Invite, Vote, Active, Trio } from '../src/play';
 const symbols = [Dices, Zap, Shuffle, Layers, UsersRound, Route, Gift];
-type Deal = { cards: Quest[]; mode: string; twist: string };
+type Deal = { cards: Quest[]; mode: string; twist: string; scope?: RollScope };
 function load() {
   try {
     const raw = read();
@@ -185,20 +191,24 @@ export default function Home() {
     if (s.haptics && Platform.OS !== 'web')
       void Haptics.selectionAsync().catch(() => {});
   }
-  function roll() {
+  function roll(scope?: RollScope) {
     if (rolling) return;
-    const source = s.customRoll ? pool : catalog;
+    const fresh = tab !== 'Machine';
+    const previous = fresh ? null : deal;
+    const game = fresh ? 'Classic' : (previous?.mode ?? mode);
+    const source = rollPool(pool, s, scope);
+    if (fresh) home();
     const cards = draw(
       source,
-      deal?.cards.length === 1 ?
-        { ...s, recent: [deal.cards[0], ...s.recent] }
+      previous?.cards.length === 1 ?
+        { ...s, recent: [previous.cards[0], ...s.recent] }
       : s,
-      mode,
+      game,
     );
     if (
-      deal?.cards.length === 1 &&
+      previous?.cards.length === 1 &&
       cards.length === 1 &&
-      deal.cards[0].id === cards[0].id
+      previous.cards[0].id === cards[0].id
     ) {
       error('Only this idea matches. Change a preference to see more.');
       top();
@@ -206,11 +216,15 @@ export default function Home() {
     }
     if (!cards.length) {
       error(
-        (mode === 'Adventure Chain' ?
+        (scope ?
+          'deck' in scope ?
+            'No matching ideas in ' + scope.deck + '.'
+          : 'No new decks match this week.'
+        : game === 'Adventure Chain' ?
           'A chain needs three different games in one setting within your total time and budget.'
-        : mode === 'Pass & Play' || mode === 'Pick Three' ?
+        : game === 'Pass & Play' || game === 'Pick Three' ?
           'This mode needs three matching ideas' +
-          (mode === 'Pass & Play' ? ' and at least two players.' : '.')
+          (game === 'Pass & Play' ? ' and at least two players.' : '.')
         : 'No ideas match these preferences.') +
           ' Try changing ' +
           [
@@ -230,7 +244,7 @@ export default function Home() {
       return;
     }
     error('');
-    remember(deal);
+    remember(previous);
     show(null);
     spin(true);
     buzz();
@@ -242,8 +256,9 @@ export default function Home() {
         buzz();
         show({
           cards,
-          twist: mode === 'Chaos' ? twistFor(cards[0]) : '',
-          mode,
+          twist: game === 'Chaos' ? twistFor(cards[0]) : '',
+          mode: game,
+          scope,
         });
         update({
           recent: [
@@ -335,7 +350,7 @@ export default function Home() {
   };
   const reroll = (
     <View style={wrap}>
-      <B icon={RotateCw} label="Reroll" go={roll} />
+      <B icon={RotateCw} label="Reroll" go={() => roll(deal?.scope)} />
       {last && (
         <B
           icon={Undo2}
@@ -415,22 +430,28 @@ export default function Home() {
           </T>
           <ChevronDown size={15} color={c.heroAccent} />
         </Pressable>
-        <Animated.View
-          key={mode}
-          entering={reduced ? undefined : ZoomIn.duration(280)}
-          style={{
-            height: Math.max(148, Math.min(wide ? 265 : 216, height * 0.235)),
-          }}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Roll the die"
+          onPress={() => roll()}
         >
-          <MachineArt
-            color={c.heroAccent}
-            accent={look === 'dark' ? c.secondary : '#bdb3ff'}
-          />
-        </Animated.View>
+          <Animated.View
+            key={mode}
+            entering={reduced ? undefined : ZoomIn.duration(280)}
+            style={{
+              height: Math.max(148, Math.min(wide ? 265 : 216, height * 0.235)),
+            }}
+          >
+            <MachineArt
+              color={c.heroAccent}
+              accent={look === 'dark' ? c.secondary : '#bdb3ff'}
+            />
+          </Animated.View>
+        </Pressable>
         <T center color={c.heroText} size={14}>
           {tips[modeIndex]}
         </T>
-        <B solid icon={Sparkles} label="Surprise Me" go={roll} />
+        <B solid icon={Sparkles} label="Surprise Me" go={() => roll()} />
       </View>
       <B
         flat
@@ -497,6 +518,9 @@ export default function Home() {
                 {mystery ? 'Mystery adventure' : q.deck}
               </T>
             </View>
+            {!mystery && (
+              <B hidden icon={RadioTower} label="Invite friends" go={invite} />
+            )}
             {!mystery && (
               <B
                 hidden
@@ -597,6 +621,7 @@ export default function Home() {
   const page =
     tab === 'Explore' ?
       <Explore
+        rollDeck={(deck) => roll({ deck })}
         s={s}
         pool={pool}
         open={open}
@@ -604,6 +629,7 @@ export default function Home() {
       />
     : tab === 'Passport' ?
       <Passport
+        nextDeck={() => roll({ weekly: true })}
         s={s}
         open={open}
         journal={(e) => {
@@ -619,7 +645,13 @@ export default function Home() {
         finish={finish}
         invite={invite}
       />
-    : rolling ? <Rolling reduced={reduced} />
+    : rolling ?
+      <Rolling
+        reduced={reduced}
+        fast={s.fast}
+        color={c.heroAccent}
+        accent={c.secondary}
+      />
     : !deal ?
       <View
         style={{ gap: wide ? 32 : 6, flexDirection: wide ? 'row' : 'column' }}
@@ -675,6 +707,9 @@ export default function Home() {
           <View style={{ flex: 1 }}>
             <T size={23} bold>
               Detour
+            </T>
+            <T size={12} color={c.muted} bold>
+              by Organization J
             </T>
           </View>
           <B
@@ -849,23 +884,36 @@ export default function Home() {
     </Colors.Provider>
   );
 }
-function Rolling({ reduced }: { reduced: boolean }) {
-  const [i, tick] = useState(0);
+function Rolling({
+  reduced,
+  fast,
+  color,
+  accent,
+}: {
+  reduced: boolean;
+  fast: boolean;
+  color: string;
+  accent: string;
+}) {
+  const progress = useSharedValue(0);
   useEffect(() => {
-    if (reduced) return;
-    const id = setInterval(() => tick((x) => x + 1), 90);
-    return () => clearInterval(id);
-  }, [reduced]);
+    if (!reduced)
+      progress.value = withTiming(1, {
+        duration: fast ? 200 : 720,
+        easing: Easing.out(Easing.cubic),
+      });
+  }, [progress, reduced, fast]);
+  const style = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: -40 * Math.sin(progress.value * Math.PI) },
+      { rotate: progress.value * 360 + 'deg' },
+      { scale: 0.8 + 0.2 * progress.value },
+    ],
+  }));
   return (
     <View style={{ alignItems: 'center', paddingVertical: 80, gap: 20 }}>
-      <Animated.View
-        key={i}
-        entering={reduced ? undefined : ZoomIn.duration(85)}
-        style={{ transform: [{ rotate: i * 35 + 'deg' }] }}
-      >
-        {i % 2 ?
-          <Stamp deck={catalog[(i * 30) % catalog.length].deck} size={120} />
-        : <Dices size={120} color="#f0b434" />}
+      <Animated.View style={[{ width: '100%', height: 215 }, style]}>
+        <MachineArt color={color} accent={accent} />
       </Animated.View>
       <T bold size={22}>
         Rolling…
